@@ -1,0 +1,4 @@
+# Keep this directory for persistent test results
+# This directory will be mounted in Docker containers
+*
+!.gitkeep

@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # K6 Report App - Main Application
+  k6-report-app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_WEBSOCKET_URL=ws://localhost:3000
+    volumes:
+      # Mount scripts directory for persistent K6 scripts
+      - ./scripts:/app/scripts
+      # Mount results directory for persistent test results
+      - ./results:/app/results
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # K6 Service - For running distributed K6 tests (optional)
+  k6:
+    image: grafana/k6:latest
+    volumes:
+      - ./scripts:/scripts
+      - ./results:/results
+    profiles:
+      - k6-service
+    command: run --out json=/results/result.json /scripts/test.js
+    depends_on:
+      - k6-report-app
+
+  # Redis (optional) - For session storage and caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    profiles:
+      - redis
+
+volumes:
+  redis_data:
+    driver: local
+
+networks:
+  default:
+    name: k6-network

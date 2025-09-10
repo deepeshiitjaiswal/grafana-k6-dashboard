@@ -1,0 +1,4 @@
+# Keep this directory for persistent K6 scripts
+# This directory will be mounted in Docker containers
+*
+!.gitkeep
