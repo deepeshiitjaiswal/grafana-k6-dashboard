@@ -1,7 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeFile } from 'fs/promises';
-import { join } from 'path';
-import { v4 as uuidv4 } from 'uuid';
+import { validateK6Script, ValidationError } from '@/utils/errorHandler';
+
+// File size limit (1MB)
+const MAX_FILE_SIZE = 1024 * 1024;
+
+// Allowed file extensions
+const ALLOWED_EXTENSIONS = ['.js', '.ts'];
+
+// Security: Dangerous patterns to reject
+const DANGEROUS_PATTERNS = [
+  /require\s*\(\s*['"]fs['"]/,
+  /require\s*\(\s*['"]child_process['"]/,
+  /require\s*\(\s*['"]os['"]/,
+  /process\s*\./,
+  /global\s*\./,
+  /eval\s*\(/,
+  /Function\s*\(/,
+];
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,10 +30,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate file type
-    if (!file.name.endsWith('.js') && !file.name.endsWith('.ts')) {
+    // Validate file size
+    if (file.size > MAX_FILE_SIZE) {
       return NextResponse.json(
-        { error: 'Only JavaScript and TypeScript files are allowed' },
+        { error: `File size exceeds ${MAX_FILE_SIZE / (1024 * 1024)}MB limit` },
+        { status: 413 }
+      );
+    }
+
+    // Validate file extension
+    const hasValidExtension = ALLOWED_EXTENSIONS.some(ext => 
+      file.name.toLowerCase().endsWith(ext)
+    );
+    
+    if (!hasValidExtension) {
+      return NextResponse.json(
+        { error: `Only ${ALLOWED_EXTENSIONS.join(', ')} files are allowed` },
         { status: 400 }
       );
     }
@@ -27,14 +54,31 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(bytes);
     const content = buffer.toString('utf-8');
 
-    // Basic validation for K6 script
-    if (!content.includes('import') && !content.includes('export')) {
-      return NextResponse.json(
-        { error: 'File does not appear to be a valid K6 script' },
-        { status: 400 }
-      );
+    // Security checks
+    for (const pattern of DANGEROUS_PATTERNS) {
+      if (pattern.test(content)) {
+        return NextResponse.json(
+          { error: 'File contains potentially dangerous code patterns' },
+          { status: 400 }
+        );
+      }
     }
 
+    // Validate K6 script structure
+    try {
+      validateK6Script(content);
+    } catch (validationError) {
+      if (validationError instanceof ValidationError) {
+        return NextResponse.json(
+          { error: `Invalid K6 script: ${validationError.message}` },
+          { status: 400 }
+        );
+      }
+      throw validationError;
+    }
+
+    console.log(`Successfully uploaded file: ${file.name} (${file.size} bytes)`);
+    
     return NextResponse.json({
       success: true,
       filename: file.name,

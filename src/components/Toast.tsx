@@ -5,7 +5,7 @@ import { CheckCircle, XCircle, AlertCircle, X } from 'lucide-react';
 
 interface ToastProps {
   message: string;
-  type: 'success' | 'error' | 'warning';
+  type: 'success' | 'error' | 'warning' | 'info';
   onClose: () => void;
   duration?: number;
 }
@@ -34,6 +34,9 @@ export default function Toast({ message, type, onClose, duration = 3000 }: Toast
         return <XCircle className="h-5 w-5 text-red-500" />;
       case 'warning':
         return <AlertCircle className="h-5 w-5 text-yellow-500" />;
+      case 'info':
+      default:
+        return <AlertCircle className="h-5 w-5 text-blue-500" />;
     }
   };
 
@@ -45,6 +48,9 @@ export default function Toast({ message, type, onClose, duration = 3000 }: Toast
         return 'bg-red-50 border-red-200 text-red-800';
       case 'warning':
         return 'bg-yellow-50 border-yellow-200 text-yellow-800';
+      case 'info':
+      default:
+        return 'bg-blue-50 border-blue-200 text-blue-800';
     }
   };
 
